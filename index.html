@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Enhanced Watermark App</title>
+
+    <!-- PWA Manifest Link (We'll use this later) -->
+    <!-- <link rel="manifest" href="manifest.json"> -->
+    <meta name="theme-color" content="#007bff"/>
+
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 0;
+        }
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+            width: 90%;
+            max-width: 1200px;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 2rem;
+        }
+        .controls {
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+        .control-group-row {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+         .control-group-row label {
+            font-weight: normal;
+        }
+        label {
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+        input[type="text"],
+        input[type="number"],
+        select,
+        input[type="color"],
+        input[type="file"] {
+            width: 100%;
+            padding: 0.5rem;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .image-preview-container {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            min-height: 300px;
+        }
+        #canvas {
+            max-width: 100%;
+            height: auto;
+            border-radius: 6px;
+        }
+        .placeholder-text {
+            color: #aaa;
+            text-align: center;
+        }
+        .btn {
+            background-color: #007bff;
+            color: white;
+            padding: 0.75rem 1.5rem;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            text-align: center;
+            font-size: 1rem;
+            transition: background-color 0.2s;
+        }
+        .btn:hover {
+            background-color: #0056b3;
+        }
+        .hidden {
+            display: none;
+        }
+        @media (max-width: 900px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="controls">
+            <h2>Watermark Controls</h2>
+            <div class="control-group">
+                <label for="image-upload">1. Upload Image</label>
+                <input type="file" id="image-upload" accept="image/*">
+            </div>
+            <div class="control-group">
+                <label for="watermark-type">2. Choose Watermark Type</label>
+                <select id="watermark-type">
+                    <option value="text">Text</option>
+                    <option value="image">Image Logo</option>
+                </select>
+            </div>
+            <div id="text-controls">
+                <div class="control-group">
+                    <label for="watermark-text">Watermark Text</label>
+                    <input type="text" id="watermark-text" value="Your Watermark">
+                </div>
+                <div class="control-group">
+                    <label for="font-family">Font Family</label>
+                    <select id="font-family">
+                        <option>Arial</option><option>Verdana</option><option>Times New Roman</option><option>Courier New</option><option>Georgia</option><option>Impact</option>
+                    </select>
+                </div>
+                <div class="control-group">
+                    <label for="font-size">Font Size (px)</label>
+                    <div class="control-group-row">
+                        <input type="range" id="font-size-slider" min="8" max="200" value="48" style="width: 70%;"><input type="number" id="font-size" value="48" style="width: 30%;">
+                    </div>
+                </div>
+                <div class="control-group">
+                    <label for="letter-spacing">Letter Spacing (px)</label>
+                    <input type="range" id="letter-spacing" min="-10" max="50" value="0">
+                </div>
+                <div class="control-group">
+                    <label for="font-color">Font Color</label>
+                    <input type="color" id="font-color" value="#ffffff">
+                </div>
+            </div>
+            <div id="image-controls" class="hidden">
+                <div class="control-group">
+                    <label for="logo-upload">Upload Logo</label>
+                    <input type="file" id="logo-upload" accept="image/png, image/jpeg">
+                </div>
+                 <div class="control-group">
+                    <label for="logo-size">Logo Size (% of image width)</label>
+                    <input type="number" id="logo-size" value="15" min="1" max="100">
+                </div>
+            </div>
+            <div class="control-group">
+                <label for="opacity">3. Set Opacity</label>
+                <input type="range" id="opacity" min="0" max="1" step="0.05" value="0.5">
+            </div>
+            <div class="control-group">
+                <label>4. Set Position</label>
+                 <div class="control-group-row">
+                    <input type="checkbox" id="multiply-watermark" style="width: auto;">
+                    <label for="multiply-watermark">Multiply Watermark (Tiled)</label>
+                </div>
+                <select id="position">
+                    <option value="bottom-right">Bottom Right</option><option value="bottom-left">Bottom Left</option><option value="top-right">Top Right</option><option value="top-left">Top Left</option><option value="center">Center</option>
+                </select>
+            </div>
+            <button id="download-btn" class="btn">5. Download Image</button>
+        </div>
+        <div class="image-preview-container">
+            <canvas id="canvas" class="hidden"></canvas>
+            <div id="placeholder" class="placeholder-text">
+                <h3>Image Preview</h3><p>Your uploaded image will appear here.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const imageUpload = document.getElementById('image-upload');
+            const watermarkType = document.getElementById('watermark-type');
+            const textControls = document.getElementById('text-controls');
+            const imageControls = document.getElementById('image-controls');
+            const watermarkText = document.getElementById('watermark-text');
+            const fontFamily = document.getElementById('font-family');
+            const fontSize = document.getElementById('font-size');
+            const fontSizeSlider = document.getElementById('font-size-slider');
+            const letterSpacing = document.getElementById('letter-spacing');
+            const fontColor = document.getElementById('font-color');
+            const logoUpload = document.getElementById('logo-upload');
+            const logoSize = document.getElementById('logo-size');
+            const opacity = document.getElementById('opacity');
+            const position = document.getElementById('position');
+            const multiplyCheckbox = document.getElementById('multiply-watermark');
+            const downloadBtn = document.getElementById('download-btn');
+            const canvas = document.getElementById('canvas');
+            const ctx = canvas.getContext('2d');
+            const placeholder = document.getElementById('placeholder');
+
+            let originalImage = new Image();
+            let logoImage = new Image();
+            originalImage.crossOrigin = "Anonymous";
+            logoImage.crossOrigin = "Anonymous";
+
+            const drawWatermarkedImage = () => {
+                if (!originalImage.src) return;
+                canvas.width = originalImage.naturalWidth;
+                canvas.height = originalImage.naturalHeight;
+                ctx.drawImage(originalImage, 0, 0);
+                ctx.globalAlpha = opacity.value;
+                if (multiplyCheckbox.checked) {
+                    drawTiledWatermark();
+                } else {
+                    drawSingleWatermark();
+                }
+                ctx.globalAlpha = 1.0;
+            };
+            
+            const drawSingleWatermark = () => {
+                if (watermarkType.value === 'text') {
+                    ctx.letterSpacing = `${letterSpacing.value}px`;
+                    const font = `${fontSize.value}px ${fontFamily.value}`;
+                    ctx.font = font;
+                    ctx.fillStyle = fontColor.value;
+                    ctx.textBaseline = 'bottom';
+                    const textMetrics = ctx.measureText(watermarkText.value);
+                    const { x, y } = getWatermarkPosition(textMetrics.width, parseInt(fontSize.value));
+                    ctx.fillText(watermarkText.value, x, y);
+                    ctx.letterSpacing = '0px';
+                } else if (logoImage.src) {
+                    const scale = logoSize.value / 100;
+                    const logoWidth = originalImage.width * scale;
+                    const logoHeight = (logoImage.height / logoImage.width) * logoWidth;
+                    const { x, y } = getWatermarkPosition(logoWidth, logoHeight);
+                    ctx.drawImage(logoImage, x, y, logoWidth, logoHeight);
+                }
+            };
+            
+            const drawTiledWatermark = () => {
+                ctx.save();
+                const patternPadding = 150;
+                if (watermarkType.value === 'text') {
+                    ctx.letterSpacing = `${letterSpacing.value}px`;
+                    ctx.font = `${fontSize.value}px ${fontFamily.value}`;
+                    ctx.fillStyle = fontColor.value;
+                    const textMetrics = ctx.measureText(watermarkText.value);
+                    const textWidth = textMetrics.width;
+                    const textHeight = parseInt(fontSize.value);
+                    ctx.translate(canvas.width / 2, canvas.height / 2);
+                    ctx.rotate(-Math.PI / 6);
+                    ctx.translate(-canvas.width / 2, -canvas.height / 2);
+                    for (let x = -canvas.width; x < canvas.width * 2; x += textWidth + patternPadding) {
+                        for (let y = -canvas.height; y < canvas.height * 2; y += textHeight + patternPadding) {
+                             ctx.fillText(watermarkText.value, x, y);
+                        }
+                    }
+                     ctx.letterSpacing = '0px';
+                } else if (logoImage.src) {
+                    const scale = logoSize.value / 100;
+                    const logoWidth = originalImage.width * scale;
+                    const logoHeight = (logoImage.height / logoImage.width) * logoWidth;
+                    ctx.translate(canvas.width / 2, canvas.height / 2);
+                    ctx.rotate(-Math.PI / 6);
+                    ctx.translate(-canvas.width / 2, -canvas.height / 2);
+                    for (let x = -canvas.width; x < canvas.width * 2; x += logoWidth + patternPadding) {
+                        for (let y = -canvas.height; y < canvas.height * 2; y += logoHeight + patternPadding) {
+                             ctx.drawImage(logoImage, x, y, logoWidth, logoHeight);
+                        }
+                    }
+                }
+                ctx.restore();
+            };
+
+            const getWatermarkPosition = (watermarkWidth, watermarkHeight) => {
+                let x, y; const margin = 20;
+                switch (position.value) {
+                    case 'bottom-right': x = canvas.width - watermarkWidth - margin; y = canvas.height - margin; break;
+                    case 'bottom-left': x = margin; y = canvas.height - margin; break;
+                    case 'top-right': x = canvas.width - watermarkWidth - margin; y = watermarkHeight + margin; break;
+                    case 'top-left': x = margin; y = watermarkHeight + margin; break;
+                    case 'center': x = (canvas.width - watermarkWidth) / 2; y = (canvas.height + watermarkHeight) / 2; break;
+                }
+                return { x, y };
+            };
+
+            imageUpload.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        originalImage.src = event.target.result;
+                        originalImage.onload = () => {
+                            placeholder.classList.add('hidden');
+                            canvas.classList.remove('hidden');
+                            drawWatermarkedImage();
+                        };
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+            logoUpload.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => { logoImage.src = event.target.result; logoImage.onload = drawWatermarkedImage; };
+                    reader.readAsDataURL(file);
+                }
+            });
+            watermarkType.addEventListener('change', () => {
+                const isText = watermarkType.value === 'text';
+                textControls.classList.toggle('hidden', !isText);
+                imageControls.classList.toggle('hidden', isText);
+                drawWatermarkedImage();
+            });
+            multiplyCheckbox.addEventListener('change', () => {
+                position.disabled = multiplyCheckbox.checked;
+                drawWatermarkedImage();
+            });
+            fontSize.addEventListener('input', () => fontSizeSlider.value = fontSize.value);
+            fontSizeSlider.addEventListener('input', () => fontSize.value = fontSizeSlider.value);
+            const allControls = [watermarkText, fontFamily, fontSize, fontSizeSlider, fontColor, logoSize, opacity, position, letterSpacing];
+            allControls.forEach(el => {
+                const eventType = (el.type === 'range' || el.type === 'text') ? 'input' : 'change';
+                el.addEventListener(eventType, drawWatermarkedImage);
+            });
+            fontColor.addEventListener('input', drawWatermarkedImage);
+            downloadBtn.addEventListener('click', () => {
+                if (!originalImage.src) { alert('Please upload an image first!'); return; }
+                const image = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.download = 'watermarked-image.png';
+                link.href = image;
+                link.click();
+            });
+        });
+    </script>
+</body>
+</html>
